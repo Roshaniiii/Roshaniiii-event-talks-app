@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const notesListSection = document.getElementById('notes-list-section');
     
     const btnRefresh = document.getElementById('btn-refresh');
+    const btnExport = document.getElementById('btn-export');
     const spinnerIcon = document.getElementById('spinner-icon');
     const syncStatus = document.getElementById('sync-status');
     const statusLabel = document.getElementById('status-label');
@@ -42,6 +43,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners
     btnRefresh.addEventListener('click', () => {
         if (!isFetching) fetchReleaseNotes();
+    });
+
+    btnExport.addEventListener('click', () => {
+        exportToCSV();
     });
 
     btnRetry.addEventListener('click', () => {
@@ -304,10 +309,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 cardBody.className = 'card-body';
                 cardBody.innerHTML = item.html_content;
 
-                // Card actions (Tweet Button)
+                // Card actions (Tweet & Copy Buttons)
                 const cardActions = document.createElement('div');
                 cardActions.className = 'card-actions';
                 
+                const btnCopy = document.createElement('button');
+                btnCopy.className = 'btn-copy';
+                btnCopy.innerHTML = `<i class="fa-regular fa-copy"></i> Copy Text`;
+                btnCopy.title = "Copy this update description to clipboard";
+                
+                btnCopy.addEventListener('click', async () => {
+                    try {
+                        await navigator.clipboard.writeText(item.text_content);
+                        btnCopy.innerHTML = `<i class="fa-solid fa-check"></i> Copied!`;
+                        btnCopy.style.color = '#10b981';
+                        btnCopy.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+                        btnCopy.style.background = 'rgba(16, 185, 129, 0.08)';
+                        setTimeout(() => {
+                            btnCopy.innerHTML = `<i class="fa-regular fa-copy"></i> Copy Text`;
+                            btnCopy.style.color = '';
+                            btnCopy.style.borderColor = '';
+                            btnCopy.style.background = '';
+                        }, 1500);
+                    } catch (err) {
+                        console.error('Failed to copy text: ', err);
+                        alert('Failed to copy to clipboard.');
+                    }
+                });
+
                 const btnTweet = document.createElement('button');
                 btnTweet.className = 'btn-tweet';
                 btnTweet.innerHTML = `<i class="fa-brands fa-x-twitter"></i> Tweet Update`;
@@ -317,6 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     openTweetModal(day.title, item, day.link);
                 });
                 
+                cardActions.appendChild(btnCopy);
                 cardActions.appendChild(btnTweet);
                 
                 // Assemble Card
@@ -414,5 +444,67 @@ document.addEventListener('DOMContentLoaded', () => {
             charCounterEl.className = 'char-counter';
             btnSubmitTweet.disabled = false;
         }
+    function exportToCSV() {
+        if (allNotes.length === 0) {
+            alert('No data to export.');
+            return;
+        }
+
+        const rows = [];
+        // Header row
+        rows.push(['Date', 'Category', 'Description', 'Link']);
+
+        allNotes.forEach(day => {
+            day.items.forEach(item => {
+                // Filter check using active state
+                const categoryMatch = (activeCategory === 'all' || item.type === activeCategory);
+                let searchMatch = true;
+                if (searchQuery.length > 0) {
+                    const q = searchQuery.toLowerCase();
+                    const textContentMatch = item.text_content.toLowerCase().includes(q);
+                    const typeMatch = item.type.toLowerCase().includes(q);
+                    const dateMatch = day.title.toLowerCase().includes(q);
+                    searchMatch = textContentMatch || typeMatch || dateMatch;
+                }
+
+                if (categoryMatch && searchMatch) {
+                    // Escape CSV fields
+                    const dateField = day.title.replace(/"/g, '""');
+                    const categoryField = item.type.replace(/"/g, '""');
+                    const descField = item.text_content.replace(/"/g, '""');
+                    const linkField = day.link.replace(/"/g, '""');
+
+                    rows.push([`"${dateField}"`, `"${categoryField}"`, `"${descField}"`, `"${linkField}"`]);
+                }
+            });
+        });
+
+        if (rows.length <= 1) {
+            alert('No matching items to export.');
+            return;
+        }
+
+        // Combine into CSV string
+        const csvContent = rows.map(e => e.join(",")).join("\n");
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        
+        let filename = 'bigquery_release_notes';
+        if (activeCategory !== 'all') {
+            filename += `_${activeCategory.toLowerCase()}`;
+        }
+        if (searchQuery.length > 0) {
+            filename += `_filtered`;
+        }
+        filename += '.csv';
+        
+        link.setAttribute("download", filename);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     }
 });
