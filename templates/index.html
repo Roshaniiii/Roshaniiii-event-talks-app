@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Explorer</title>
+    <meta name="description" content="A premium, dark-themed dashboard to view, filter, and share Google Cloud BigQuery release updates.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Background Elements -->
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+
+    <div class="app-container">
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="logo-area">
+                    <span class="logo-icon"><i class="fa-solid fa-database"></i></span>
+                    <div>
+                        <h1 class="app-title" id="main-title">BigQuery <span class="gradient-text">Release Notes</span></h1>
+                        <p class="app-subtitle" id="main-desc">Stay updated with the latest features, improvements, and fixes in Google Cloud BigQuery.</p>
+                    </div>
+                </div>
+                
+                <div class="header-actions">
+                    <span class="status-indicator" id="sync-status">
+                        <span class="status-dot green"></span>
+                        <span class="status-text" id="status-label">Synchronized</span>
+                    </span>
+                    <button class="btn btn-primary" id="btn-refresh" title="Refresh Release Notes">
+                        <span class="btn-icon" id="spinner-icon"><i class="fa-solid fa-arrows-rotate"></i></span>
+                        <span class="btn-text">Refresh Feed</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-main">
+            <!-- Filter Bar -->
+            <section class="controls-panel" aria-label="Filters and Search">
+                <div class="search-wrapper">
+                    <span class="search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
+                    <input type="text" id="search-input" placeholder="Search updates (e.g. Gemini, Studio, table)..." aria-label="Search release notes">
+                    <button class="clear-search" id="clear-search-btn" style="display: none;" title="Clear Search">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                
+                <div class="filter-wrapper">
+                    <span class="filter-label">Categories:</span>
+                    <div class="filter-tags" id="category-filters">
+                        <button class="filter-tag active" data-category="all" id="filter-all">All</button>
+                        <button class="filter-tag" data-category="Feature" id="filter-feature">
+                            <span class="tag-dot feature"></span>Feature
+                        </button>
+                        <button class="filter-tag" data-category="Announcement" id="filter-announcement">
+                            <span class="tag-dot announcement"></span>Announcement
+                        </button>
+                        <button class="filter-tag" data-category="Issue" id="filter-issue">
+                            <span class="tag-dot issue"></span>Issue
+                        </button>
+                        <button class="filter-tag" data-category="Changed" id="filter-changed">
+                            <span class="tag-dot changed"></span>Changed
+                        </button>
+                        <button class="filter-tag" data-category="Deprecated" id="filter-deprecated">
+                            <span class="tag-dot deprecated"></span>Deprecated
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Active Filters Summary -->
+            <div class="filters-summary" id="filters-summary-container" style="display: none;">
+                <span class="summary-text" id="summary-text-el">Showing 12 updates matching "Gemini"</span>
+                <button class="btn-link" id="reset-all-filters">Reset filters</button>
+            </div>
+
+            <!-- Notes List -->
+            <section class="notes-container" id="notes-list-section" aria-live="polite">
+                <!-- Loading State -->
+                <div class="loading-state" id="initial-loading">
+                    <div class="pulsing-orbit">
+                        <div class="orbit-ring"></div>
+                        <div class="orbit-dot"></div>
+                    </div>
+                    <p class="loading-message">Fetching the latest BigQuery release notes...</p>
+                </div>
+
+                <!-- Error State -->
+                <div class="error-state" id="error-container" style="display: none;">
+                    <div class="error-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <h3>Unable to fetch updates</h3>
+                    <p id="error-message-text">Please check your internet connection or try again later.</p>
+                    <button class="btn btn-secondary" id="btn-retry">Try Again</button>
+                </div>
+
+                <!-- Empty State -->
+                <div class="empty-state" id="empty-container" style="display: none;">
+                    <div class="empty-icon"><i class="fa-solid fa-folder-open"></i></div>
+                    <h3>No matching updates found</h3>
+                    <p>Try clearing your search query or choosing a different category.</p>
+                    <button class="btn btn-secondary" id="btn-reset-empty">Clear Search</button>
+                </div>
+
+                <!-- Feed Content Target -->
+                <div class="feed-content" id="feed-root" style="display: none;">
+                    <!-- Appended dynamically via JS -->
+                </div>
+            </section>
+        </main>
+        
+        <!-- App Footer -->
+        <footer class="app-footer">
+            <p>&copy; 2026 BigQuery Release Notes Explorer. All data sourced live from the official <a href="https://docs.cloud.google.com/feeds/bigquery-release-notes.xml" target="_blank" rel="noopener noreferrer">Google Cloud Feed</a>.</p>
+        </footer>
+    </div>
+
+    <!-- Premium Tweet Compose Modal -->
+    <div class="modal-backdrop" id="tweet-modal" style="display: none;">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modal-title"><i class="fa-brands fa-x-twitter"></i> Compose Post</h2>
+                <button class="btn-close-modal" id="btn-close-modal" aria-label="Close modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="draft-preview-label">Draft preview for X (Twitter)</div>
+                <div class="textarea-wrapper">
+                    <textarea id="tweet-textarea" maxlength="280" placeholder="What's happening?"></textarea>
+                </div>
+                <div class="modal-controls">
+                    <span class="char-counter" id="char-counter-el">280</span>
+                    <div class="modal-buttons">
+                        <button class="btn btn-secondary" id="btn-cancel-tweet">Cancel</button>
+                        <button class="btn btn-primary" id="btn-submit-tweet">
+                            <span class="btn-icon"><i class="fa-brands fa-x-twitter"></i></span>
+                            <span>Post to X</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
